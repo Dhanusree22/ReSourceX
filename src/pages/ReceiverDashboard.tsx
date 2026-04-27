@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import Layout from '../components/Layout';
 import { db } from '../lib/firebase';
-import { collection, addDoc, query, where, onSnapshot, updateDoc, doc, getDocs } from 'firebase/firestore';
+import { collection, addDoc, query, where, onSnapshot, getDocs } from 'firebase/firestore';
 import { useAuth } from '../contexts/AuthContext';
-import { Search, Plus, MapPin, Clock, AlertTriangle, Sparkles, Loader2, PackageSearch, Navigation } from 'lucide-react';
+import { Search, Plus, MapPin, Clock, AlertTriangle, Sparkles, Loader2, PackageSearch, Navigation, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { geminiService, ResourceMatch } from '../services/gemini';
 
@@ -52,9 +52,8 @@ export default function ReceiverDashboard() {
         createdAt: new Date().toISOString()
       };
 
-      const docRef = await addDoc(collection(db, 'requests'), requestData);
+      await addDoc(collection(db, 'requests'), requestData);
       
-      // AI Logic: Find matches immediately
       const resourcesSnap = await getDocs(query(collection(db, 'resources'), where('status', '==', 'available'), where('type', '==', formData.type)));
       const availableResources = resourcesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
@@ -72,222 +71,198 @@ export default function ReceiverDashboard() {
     }
   };
 
-  const handleApplyMatch = (matchId: string) => {
-    alert("Match proposed to supplier! You will be notified when they accept.");
-  };
-
   return (
-    <Layout title="Receiver Dashboard">
-      <div className="grid lg:grid-cols-3 gap-8">
+    <Layout title="Receiver Network">
+      <div className="grid lg:grid-cols-12 gap-8">
         
-        {/* Main: Request List */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="flex flex-col sm:flex-row justify-between gap-4 bg-white/5 p-6 rounded-2xl border border-white/10">
-            <div>
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Search className="text-brand-blue w-5 h-5" /> Your Requests
-              </h2>
-              <p className="text-xs text-slate-400">Track and manage your resource requirements</p>
-            </div>
-            <div className="flex gap-2">
-               <button 
-                onClick={() => setIsAdding(!isAdding)}
-                className="btn-secondary py-2 px-4 flex items-center gap-2 text-sm flex-grow sm:flex-grow-0"
-              >
-                <Plus className="w-4 h-4" /> New Request
-              </button>
-              <button 
-                onClick={(e) => handleRequestResource(e as any, true)}
-                className="bg-brand-red text-white font-bold py-2 px-4 rounded-xl flex items-center gap-2 text-sm hover:scale-105 active:scale-95 transition-all shadow-[0_0_20px_rgba(255,77,77,0.4)]"
-              >
-                <AlertTriangle className="w-4 h-4" /> Emergency
-              </button>
-            </div>
+        {/* New Request Form (Col-span-5) */}
+        <div className="lg:col-span-5 flex flex-col gap-6">
+          <div className="glass-card p-6 flex flex-col h-full">
+            <h3 className="text-sm font-bold text-slate-800 mb-6 flex items-center gap-2">
+              <span className="w-1 h-4 bg-brand-blue rounded-full"></span>New Resource Request
+            </h3>
+            
+            <form onSubmit={(e) => handleRequestResource(e)} className="space-y-5 flex-1">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Resource Type</label>
+                <select 
+                  className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-sm focus:border-brand-blue outline-none"
+                  value={formData.type}
+                  onChange={e => setFormData({...formData, type: e.target.value})}
+                >
+                  <option value="food">Fresh Produce / Food</option>
+                  <option value="water">Clean Drinking Water</option>
+                  <option value="clothes">Winter Clothing</option>
+                  <option value="books">Educational Materials</option>
+                  <option value="other">Other Necessities</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Quantity</label>
+                  <input 
+                    required
+                    className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-sm focus:border-brand-blue outline-none"
+                    placeholder="e.g. 10 kg"
+                    value={formData.quantity}
+                    onChange={e => setFormData({...formData, quantity: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Priority</label>
+                  <select 
+                    className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-sm font-semibold text-brand-amber focus:border-brand-blue outline-none"
+                    value={formData.urgency}
+                    onChange={e => setFormData({...formData, urgency: e.target.value})}
+                  >
+                    <option value="low">Normal</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High Priority</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Description</label>
+                <textarea 
+                  className="w-full bg-slate-50 border border-slate-200 rounded p-2 text-sm h-24 resize-none focus:border-brand-blue outline-none"
+                  placeholder="Additional context for the AI prioritization model..."
+                  value={formData.description}
+                  onChange={e => setFormData({...formData, description: e.target.value})}
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Delivery Location</label>
+                <div className="relative">
+                  <Navigation className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                  <input 
+                    className="w-full bg-slate-50 border border-slate-200 rounded p-2 pl-8 text-sm focus:border-brand-blue outline-none"
+                    placeholder="Enter district or coordinates"
+                    value={formData.locationName}
+                    onChange={e => setFormData({...formData, locationName: e.target.value})}
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button 
+                  type="submit" 
+                  disabled={analyzing}
+                  className="flex-1 py-2.5 bg-brand-blue hover:bg-brand-blue-hover text-white rounded font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2"
+                >
+                  {analyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                  Submit & Analyze
+                </button>
+              </div>
+            </form>
           </div>
 
-          <AnimatePresence>
-            {isAdding && (
-              <motion.form 
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.95 }}
-                onSubmit={(e) => handleRequestResource(e)}
-                className="glass-card p-6 space-y-4"
-              >
-                <div className="grid grid-cols-2 gap-4">
-                   <div>
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Resource Type</label>
-                    <select 
-                      className="input-field mt-1"
-                      value={formData.type}
-                      onChange={e => setFormData({...formData, type: e.target.value})}
-                    >
-                      <option value="food">Food</option>
-                      <option value="clothes">Clothes</option>
-                      <option value="books">Books</option>
-                      <option value="water">Water</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Required Quantity</label>
-                    <input 
-                      required
-                      className="input-field mt-1"
-                      placeholder="e.g. 2 liters, 1 bag"
-                      value={formData.quantity}
-                      onChange={e => setFormData({...formData, quantity: e.target.value})}
-                    />
-                  </div>
-                </div>
-                <div>
-                   <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Urgency Level</label>
-                   <div className="grid grid-cols-3 gap-2 mt-1">
-                      {['low', 'medium', 'high'].map(level => (
-                        <button
-                          key={level}
-                          type="button"
-                          onClick={() => setFormData({...formData, urgency: level})}
-                          className={`py-2 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border ${
-                            formData.urgency === level 
-                              ? 'bg-brand-blue/20 border-brand-blue text-brand-blue' 
-                              : 'bg-white/5 border-white/10 text-slate-400'
-                          }`}
-                        >
-                          {level}
-                        </button>
-                      ))}
-                   </div>
-                </div>
-                <div>
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Additional Description</label>
-                    <textarea 
-                      className="input-field mt-1 h-20"
-                      placeholder="Briefly explain the need..."
-                      value={formData.description}
-                      onChange={e => setFormData({...formData, description: e.target.value})}
-                    />
-                </div>
-                 <div>
-                    <label className="text-xs font-bold text-slate-400 uppercase tracking-wider text-white">Location Delivery</label>
-                    <div className="relative mt-1">
-                      <Navigation className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-brand-blue" />
-                      <input 
-                        className="input-field pl-10"
-                        placeholder="Current address or region"
-                        value={formData.locationName}
-                        onChange={e => setFormData({...formData, locationName: e.target.value})}
-                      />
-                    </div>
-                </div>
-                <div className="flex gap-4 pt-2">
-                  <button type="submit" disabled={analyzing} className="btn-primary flex-grow flex items-center justify-center gap-2">
-                    {analyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-                    Broadcast Request
-                  </button>
-                  <button type="button" onClick={() => setIsAdding(false)} className="btn-secondary">Cancel</button>
-                </div>
-              </motion.form>
-            )}
-          </AnimatePresence>
-
-          <div className="space-y-4">
-            {requests.length === 0 ? (
-               <div className="glass-card p-12 text-center text-slate-500">
-                <PackageSearch className="w-12 h-12 mx-auto mb-4 opacity-20" />
-                <p>No active requests. Help is just a button away.</p>
-              </div>
-            ) : requests.map(req => (
-               <div key={req.id} className={`glass-card p-5 border-l-4 ${
-                 req.urgency === 'emergency' ? 'border-brand-red' : 
-                 req.urgency === 'high' ? 'border-brand-yellow' : 'border-brand-blue'
-               }`}>
-                  <div className="flex justify-between items-start">
-                    <div className="flex gap-4">
-                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                        req.urgency === 'emergency' ? 'bg-brand-red/10 text-brand-red' : 'bg-brand-blue/10 text-brand-blue'
-                      }`}>
-                        <Sparkles className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-white capitalize">{req.type} Need</h3>
-                        <p className="text-sm text-slate-300">{req.quantity} • {req.description}</p>
-                        <p className="text-[10px] text-slate-500 uppercase font-bold tracking-tighter mt-1 flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> Requested {new Date(req.createdAt).toLocaleString()}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                       <span className={`px-2 py-1 rounded-md text-[10px] font-black uppercase tracking-widest ${
-                         req.urgency === 'emergency' ? 'bg-brand-red text-white' : 
-                         req.urgency === 'high' ? 'bg-brand-yellow/20 text-brand-yellow' : 'bg-brand-blue/20 text-brand-blue'
-                       }`}>
-                         {req.urgency}
-                       </span>
-                       <p className="text-[10px] text-slate-500 mt-2 font-medium capitalize">{req.status}</p>
-                    </div>
-                  </div>
-               </div>
-            ))}
+          <div className="glass-card p-6 border-l-4 border-brand-red">
+             <h3 className="text-xs font-bold text-slate-800 mb-2 uppercase tracking-wider flex items-center gap-2">
+               <AlertTriangle className="w-4 h-4 text-brand-red" /> Critical Alert
+             </h3>
+             <p className="text-[11px] text-slate-500 leading-relaxed">
+               For life-threatening emergencies, use the global high-priority broadcast button. AI will instantly alert all tier-1 couriers within a 5km radius.
+             </p>
           </div>
         </div>
 
-        {/* Sidebar: AI Recommendations */}
-        <div className="space-y-6">
-           <div className="glass-card p-6 bg-gradient-to-br from-brand-green/5 to-transparent border-brand-green/20">
-              <h2 className="text-xl font-bold flex items-center gap-2 mb-4">
-                <Sparkles className="text-brand-green w-5 h-5" /> Smart Matches
-              </h2>
-              <div className="space-y-4">
-                {analyzing ? (
-                   <div className="text-center py-10">
-                     <Loader2 className="w-8 h-8 text-brand-blue animate-spin mx-auto mb-2" />
-                     <p className="text-xs text-slate-400">Gemini AI is analyzing real-time availability...</p>
-                   </div>
-                ) : aiMatches.length === 0 ? (
-                  <p className="text-xs text-slate-400 text-center py-10 italic">Submit a request to see AI recommendations</p>
-                ) : (
-                  aiMatches.map((match, i) => (
-                    <motion.div 
-                      key={i}
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      className="p-4 bg-white/5 rounded-xl border border-white/10 hover:border-brand-green/30 transition-all cursor-pointer group"
-                    >
-                      <div className="flex justify-between items-start mb-2">
-                        <span className="text-[10px] font-bold text-brand-green bg-brand-green/10 px-2 py-0.5 rounded uppercase">Best Fit</span>
-                        <span className="text-[10px] text-slate-500 font-bold">{match.score}% Score</span>
-                      </div>
-                      <p className="text-xs text-slate-300 line-clamp-2 mb-3">"{match.reason}"</p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-brand-blue flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> ETA: {match.estimatedDelivery}
-                        </span>
-                        <button 
-                          onClick={() => handleApplyMatch(match.resourceId)}
-                          className="bg-brand-green text-slate-950 px-3 py-1 rounded text-[10px] font-bold group-hover:scale-105 transition-transform"
-                        >
-                          Request This
-                        </button>
-                      </div>
-                    </motion.div>
-                  ))
-                )}
-              </div>
-           </div>
+        {/* AI Live Matching (Col-span-7) */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="bg-slate-900 rounded-xl shadow-xl p-6 border border-slate-800 relative overflow-hidden flex flex-col min-h-[400px]">
+             <div className="absolute top-0 right-0 p-4 opacity-10">
+               <div className="w-32 h-32 border-4 border-brand-blue rounded-full animate-pulse"></div>
+             </div>
+             
+             <div className="flex justify-between items-start mb-6">
+               <h2 className="text-sm font-bold text-white flex items-center gap-2 italic">
+                 <span className="text-brand-blue">✨ Gemini AI</span> Live Matching Engine
+               </h2>
+               <span className={`px-2 py-0.5 text-[10px] font-bold border rounded uppercase ${
+                 aiMatches.length > 0 ? 'bg-brand-green/20 text-brand-green border-brand-green/30' : 'bg-slate-800 text-slate-500 border-slate-700'
+               }`}>
+                 {aiMatches.length > 0 ? 'Optimal Match Found' : 'Awaiting Request'}
+               </span>
+             </div>
 
-           <div className="glass-card p-6">
-              <h3 className="font-bold text-white mb-2 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-brand-red" /> Rescue Tips
-              </h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Gemini AI suggests: In emergency cases, look for "Priority 1" supplies within 2km. Current network shows <span className="text-brand-green font-bold">4 active suppliers</span> in your zone.
-              </p>
-              <div className="mt-4 p-3 bg-brand-blue/5 rounded-lg border border-brand-blue/10">
-                 <p className="text-[10px] text-brand-blue font-bold uppercase mb-1">AI Prediction</p>
-                 <p className="text-[11px] text-slate-300 italic">"Moderate demand increase expected tonight due to local weather change."</p>
-              </div>
-           </div>
+             <div className="flex-1 flex flex-col gap-4">
+                {analyzing ? (
+                   <div className="flex-1 flex flex-col items-center justify-center text-center">
+                     <Loader2 className="w-10 h-10 text-brand-blue animate-spin mb-4" />
+                     <p className="text-white font-medium italic">Gemini is analyzing zonal inventory levels...</p>
+                   </div>
+                ) : aiMatches.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-4">
+                      {aiMatches.slice(0, 2).map((match, i) => (
+                        <div key={i} className="p-4 bg-slate-800/50 rounded-lg border border-slate-700">
+                           <p className="text-[10px] text-slate-400 uppercase font-bold mb-1">Recommended Supplier</p>
+                           <p className="text-sm font-bold text-white">Hub-ID: {match.resourceId.substring(0, 6)}</p>
+                           <div className="flex justify-between items-end mt-3">
+                             <span className="text-[10px] text-brand-blue">Match Score: {match.score}%</span>
+                             <span className="text-[10px] text-slate-500">ETA: {match.estimatedDelivery}</span>
+                           </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="p-4 bg-brand-blue/10 border border-brand-blue/30 rounded-lg">
+                       <p className="text-[10px] text-brand-blue font-bold uppercase mb-2">Strategy Insight</p>
+                       <p className="text-xs text-slate-300 leading-relaxed italic">
+                         "{aiMatches[0]?.reason}"
+                       </p>
+                       <div className="mt-4 pt-4 border-t border-white/5">
+                          <p className="text-[10px] text-slate-400 font-bold uppercase mb-1">Priority Rank</p>
+                          <div className="flex items-center gap-2">
+                             <div className="flex-1 h-1 bg-slate-800 rounded-full overflow-hidden">
+                                <div className="h-full bg-brand-blue" style={{ width: `${aiMatches[0]?.score}%` }} />
+                             </div>
+                             <span className="text-[10px] text-white font-bold">{aiMatches[0]?.score}/100</span>
+                          </div>
+                       </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex-1 flex flex-col items-center justify-center text-center text-slate-500 p-10 py-20">
+                     <PackageSearch className="w-16 h-16 mb-4 opacity-20" />
+                     <p className="max-w-xs text-sm">Please submit a resource request to activate the AI Matching Engine.</p>
+                  </div>
+                )}
+             </div>
+
+             {aiMatches.length > 0 && (
+                <div className="mt-6 flex gap-3">
+                  <button className="flex-1 py-2 bg-white text-slate-900 text-xs font-bold rounded shadow-lg hover:bg-slate-100 transition-all">Accept Logistics Match</button>
+                  <button className="flex-1 py-2 bg-slate-800 text-white text-xs font-bold rounded border border-slate-700 hover:bg-slate-700 transition-all">Reject / Refresh</button>
+                </div>
+             )}
+          </div>
+
+          <div className="glass-card flex flex-col">
+             <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+               <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Active Stream</h3>
+               <span className="text-[10px] text-slate-400">Live Updates</span>
+             </div>
+             <div className="p-4 space-y-3">
+                {requests.slice(0, 3).map(req => (
+                  <div key={req.id} className="flex gap-3 text-xs p-2 rounded hover:bg-slate-50 transition-colors">
+                     <div className={`w-8 h-8 rounded flex items-center justify-center font-bold text-[10px] border ${
+                       req.urgency === 'high' ? 'bg-brand-amber/10 text-brand-amber border-brand-amber/20' : 'bg-slate-100 text-slate-600 border-slate-200'
+                     }`}>
+                       {req.type.substring(0, 2).toUpperCase()}
+                     </div>
+                     <div className="flex-1">
+                        <div className="flex justify-between font-bold text-slate-800">
+                           <span>{req.type} Need</span>
+                           <span className="text-[9px] uppercase">{req.status}</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 truncate max-w-[200px]">{req.description}</p>
+                     </div>
+                  </div>
+                ))}
+             </div>
+          </div>
         </div>
 
       </div>
