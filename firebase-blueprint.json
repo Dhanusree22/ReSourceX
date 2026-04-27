@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["supplier", "receiver", "both"] },
+        "trustScore": { "type": "number" },
+        "reviewsCount": { "type": "number" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "address": { "type": "string" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "Resource": {
+      "title": "Resource",
+      "description": "Inventory items provided by suppliers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "type": { "type": "string", "enum": ["food", "clothes", "books", "water", "other"] },
+        "quantity": { "type": "string" },
+        "description": { "type": "string" },
+        "expiry": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "address": { "type": "string" }
+          }
+        },
+        "status": { "type": "string", "enum": ["available", "matched", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supplierId", "type", "quantity", "status"]
+    },
+    "Request": {
+      "title": "Resource Request",
+      "description": "Requests for resources from receivers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "type": { "type": "string", "enum": ["food", "clothes", "books", "water", "other"] },
+        "quantity": { "type": "string" },
+        "description": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["low", "medium", "high", "emergency"] },
+        "location": {
+          "type": { "type": "object" },
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" },
+            "address": { "type": "string" }
+          }
+        },
+        "status": { "type": "string", "enum": ["pending", "matched", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "aiScore": { "type": "number" }
+      },
+      "required": ["receiverId", "type", "urgency", "status"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Connection between a supplier and a receiver",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "requestId": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "receiverId": { "type": "string" },
+        "status": { "type": "string", "enum": ["proposed", "accepted", "completed", "cancelled"] },
+        "aiScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "resourceId", "supplierId", "receiverId", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/resources/{resourceId}": {
+      "schema": "Resource",
+      "description": "Available resources"
+    },
+    "/requests/{requestId}": {
+      "schema": "Request",
+      "description": "Resource requests"
+    },
+    "/matches/{matchId}": {
+      "schema": "Match",
+      "description": "Matching records"
+    }
+  }
+}

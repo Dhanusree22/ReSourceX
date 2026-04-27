@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // User Rules
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.name is string && data.name.size() <= 100
+          && data.email is string && data.email.size() <= 100
+          && data.role in ['supplier', 'receiver', 'both'];
+      }
+      
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) 
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'role', 'location', 'trustScore', 'reviewsCount']);
+    }
+
+    // Resource Rules
+    match /resources/{resourceId} {
+      function isValidResource(data) {
+        return data.supplierId == request.auth.uid 
+          && data.type in ['food', 'clothes', 'books', 'water', 'other']
+          && data.quantity is string && data.quantity.size() <= 50;
+      }
+      
+      allow read: if isSignedIn();
+      allow list: if isSignedIn(); // In true prod, we might filter by distance here
+      allow create: if isSignedIn() && isValidResource(incoming());
+      allow update: if isSignedIn() && (
+        isOwner(existing().supplierId) || 
+        (incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+      );
+      allow delete: if isSignedIn() && isOwner(existing().supplierId);
+    }
+
+    // Request Rules
+    match /requests/{requestId} {
+      function isValidRequest(data) {
+        return data.receiverId == request.auth.uid
+          && data.type in ['food', 'clothes', 'books', 'water', 'other']
+          && data.urgency in ['low', 'medium', 'high', 'emergency'];
+      }
+      
+      allow read: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && isValidRequest(incoming());
+      allow update: if isSignedIn() && (
+        isOwner(existing().receiverId) || 
+        (incoming().diff(existing()).affectedKeys().hasOnly(['status']))
+      );
+      allow delete: if isSignedIn() && isOwner(existing().receiverId);
+    }
+
+    // Match Rules
+    match /matches/{matchId} {
+      allow read: if isSignedIn() && (isOwner(existing().supplierId) || isOwner(existing().receiverId));
+      allow create: if isSignedIn(); // Usually created by the system/AI or proposed by a party
+      allow update: if isSignedIn() && (isOwner(existing().supplierId) || isOwner(existing().receiverId));
+    }
+  }
+}
